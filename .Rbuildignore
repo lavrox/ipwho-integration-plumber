@@ -1,0 +1,8 @@
+^\.github$
+^LICENSE\.md$
+^CONTRIBUTING\.md$
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.Renviron$
+^\.env.*$
+^check$
