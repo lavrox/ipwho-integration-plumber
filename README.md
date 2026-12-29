@@ -2,7 +2,7 @@
 
 IP geolocation filters for [plumber](https://www.rplumber.io), using the [IPWho.org](https://www.ipwho.org) IP geolocation API. Add one line and each request carries the visitor's country, currency, time zone and VPN and Tor flags. Block or allow countries with one more.
 
-Beyond plumber, it uses the `curl`, `jsonlite` and `promises` packages. R 4.3 or later (CI tests R 4.3 and the current release). For plumber 1.3 or later in the 1.x line; plumber2 is not supported.
+Beyond plumber, it uses the `curl`, `jsonlite` and `promises` packages. R 4.3 or later and plumber 1.3 or later in the 1.x line (CI tests R 4.3 and 4.6, with plumber 1.3.3). plumber2 is not supported.
 
 ## Install
 
@@ -21,6 +21,8 @@ export IPWHO_API_KEY=your-key
 ```
 
 or put `IPWHO_API_KEY=your-key` in a `.Renviron` file that you don't commit.
+
+The key is checked when the router is built, so your tests need one set too. Any value will do there: requests from your own machine are private, and nothing is sent for them.
 
 ## Use
 

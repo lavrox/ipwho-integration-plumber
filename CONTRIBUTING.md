@@ -10,7 +10,7 @@ R CMD build .
 R CMD check --no-manual ipwhoPlumber_*.tar.gz   # installs it and runs the tests
 ```
 
-CI (`.github/workflows/ci.yml`) does the same on every pull request, with R 4.3 and the current release, then installs the built package and runs the example. It has no API key and makes no calls to api.ipwho.org.
+CI (`.github/workflows/ci.yml`) does the same on every pull request, with R 4.3 and the current release (name the versions in the README if that changes), then installs the built package and runs the example. It has no API key and makes no calls to api.ipwho.org.
 
 The tests use a real plumber router with a stand-in for the API; `tests/testthat/test-server.R` also runs a plumber server and a stand-in API in separate R processes. `tests/testthat/reply-91.0.0.1.json` is a reply captured from the live API.
 
