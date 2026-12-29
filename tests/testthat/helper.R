@@ -58,6 +58,30 @@ request <- function(app, ip = NULL, path = "/", method = "GET", query = "",
   res
 }
 
+# The response, after waiting for it if the router answered with a promise.
+settled <- function(res) {
+  if (!promises::is.promising(res)) return(res)
+  value <- NULL
+  failure <- NULL
+  done <- FALSE
+  promises::then(
+    res,
+    function(x) {
+      value <<- x
+      done <<- TRUE
+    },
+    function(error) {
+      failure <<- error
+      done <<- TRUE
+    }
+  )
+  deadline <- Sys.time() + 10
+  while (!done && Sys.time() < deadline) later::run_now(0.1)
+  if (!done) stop("the response never came")
+  if (!is.null(failure)) stop(failure)
+  value
+}
+
 json <- function(res) jsonlite::parse_json(as.character(res$body))
 
 # What req$ipwho was, for a request from `ip`.

@@ -207,3 +207,92 @@ test_that("setup mistakes fail at start", {
   expect_error(ipwho_guard(hello), "block, allow or both")
   expect_error(ipwho_guard("hello", block = "DE"), "function")
 })
+
+test_that("an asynchronous on_block that calls forward() later does not let the request through", {
+  later_on <- function(fun) promises::then(promises::promise_resolve(1), function(x) fun())
+  ran <- 0L
+  page <- function() {
+    ran <<- ran + 1L
+    "secret content"
+  }
+  hooks <- list(
+    forwards = list(function(req, res) later_on(function() plumber::forward()), "not available"),
+    nothing = list(function(req, res) later_on(function() NULL), "not available"),
+    body = list(function(req, res) {
+      later_on(function() {
+        res$body <- "go away"
+        res
+      })
+    }, "go away")
+  )
+  for (name in names(hooks)) {
+    hook <- hooks[[name]][[1]]
+    apps <- list(
+      filter = lookup_app(fake_api()) |> pr_get("/", page) |> pr_ipwho_block("DE", on_block = hook),
+      guard = lookup_app(fake_api()) |> pr_get("/", ipwho_guard(page, block = "DE", on_block = hook))
+    )
+    for (where in names(apps)) {
+      res <- settled(request(apps[[where]], "91.0.0.1"))
+      expect_equal(res$status, 403, info = paste(where, name))
+      expect_match(as.character(res$body), hooks[[name]][[2]], info = paste(where, name))
+    }
+  }
+  expect_equal(ran, 0L)
+})
+
+test_that("a mounted router with its own lookup is not bound by what the outer one skipped or missed", {
+  outer <- list(
+    skipped = lookup_app(fake_api(), skip = function(req) TRUE),
+    failed = lookup_app(fake_api(function(n, url) answer(500L, "{}")))
+  )
+  for (name in names(outer)) {
+    members <- lookup_app(fake_api()) |> pr_get("/", hello) |> pr_ipwho_block("DE")
+    app <- outer[[name]] |> pr_mount("/members", members)
+    expect_equal(request(app, "91.0.0.1", path = "/members/")$status, 403, info = name)
+  }
+})
+
+test_that("a rule on a mounted router refuses before a graphics serializer runs", {
+  skip_if_not(capabilities("png"), "no PNG device")
+  for (country in c("DE", "AU")) {
+    drawn <- 0L
+    chart <- function() {
+      drawn <<- drawn + 1L
+      plot(1)
+    }
+    charts <- pr() |>
+      pr_ipwho_block("DE") |>
+      pr_get("/png", chart, serializer = serializer_png()) |>
+      pr_get("/pdf", chart, serializer = serializer_pdf())
+    reply <- if (country == "DE") germany else australia
+    app <- lookup_app(fake_api(function(n, url) answer(200L, reply))) |> pr_mount("/charts", charts)
+    png <- request(app, "91.0.0.1", path = "/charts/png")
+    pdf <- request(app, "91.0.0.1", path = "/charts/pdf")
+    if (country == "DE") {
+      for (res in list(png, pdf)) {
+        expect_equal(res$status, 403)
+        expect_equal(as.character(res$body), "Sorry, this is not available in your country.")
+      }
+      expect_equal(drawn, 0L)
+    } else {
+      expect_equal(png$status, 200)
+      expect_equal(png$body[2:4], charToRaw("PNG"))
+      expect_equal(pdf$body[1:4], charToRaw("%PDF"))
+      expect_equal(drawn, 2L)
+    }
+  }
+})
+
+test_that("a guard on a graphics endpoint still refuses, though not with the refusal message", {
+  skip_if_not(capabilities("png"), "no PNG device")
+  drawn <- 0L
+  chart <- function() {
+    drawn <<- drawn + 1L
+    plot(1)
+  }
+  app <- lookup_app(fake_api()) |>
+    pr_get("/png", ipwho_guard(chart, block = "DE"), serializer = serializer_png())
+  res <- request(app, "91.0.0.1", path = "/png")
+  expect_true(res$status %in% c(403, 500))
+  expect_equal(drawn, 0L)
+})

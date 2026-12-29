@@ -94,7 +94,9 @@ app |> pr_ipwho_block("AQ", on_block = function(req, res) {
 })
 ```
 
-For one endpoint, wrap its function: `ipwho_guard(handler, block = "AQ")` or `ipwho_guard(handler, allow = "AU")`, with the same `unknown`, `status` and `on_block`. The wrapped function can take the same arguments as before; give the types of path parameters in the path (`/item/<id:int>`).
+For one endpoint, wrap its function: `ipwho_guard(handler, block = "AQ")` or `ipwho_guard(handler, allow = "AU")`, with the same `unknown`, `status` and `on_block`. The wrapped function can take the same arguments as before; give the types of path parameters in the path (`/item/<id:int>`). The API documentation page doesn't list the wrapped function's arguments, because plumber reads them from the wrapper; path parameters in the path and `#* @param` lines are still listed.
+
+**Don't use `ipwho_guard` with a graphics serializer** (`@serializer png`, `pdf` and the like): a refused request gets an error or an empty image, not your refusal. Put those endpoints in a mounted router with the rule on it.
 
 Add `pr_ipwho()` before any rule. A rule that runs without it is an error (500), never a pass.
 

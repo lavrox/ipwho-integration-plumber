@@ -73,20 +73,29 @@ country_rule <- function(name, allow, countries, unknown, status, on_block) {
     res$status <- as.integer(status)
     res$headers <- res$headers[tolower(names(res$headers)) != "cache-control"]
     res$setHeader("Cache-Control", "private, no-store")
-    if (!is.null(on_block)) {
-      value <- on_block(req, res)
+    usual <- function() {
+      res$setHeader("Content-Type", "text/plain; charset=utf-8")
+      res$body <- "Sorry, this is not available in your country."
+      res
+    }
+    if (is.null(on_block)) return(usual())
+
+    # What to answer once the hook has finished.
+    settle <- function(value) {
       # A hook that calls forward() would let the request through, so that is
       # undone and the request gets the usual refusal.
       if (isTRUE(utils::getFromNamespace("hasForwarded", "plumber")())) {
         utils::getFromNamespace("resetForward", "plumber")()
-      } else {
-        if (!is.null(value)) return(value)
-        if (!is.null(res$body)) return(res)
+        return(usual())
       }
+      if (!is.null(value)) return(value)
+      if (!is.null(res$body)) return(res)
+      usual()
     }
-    res$setHeader("Content-Type", "text/plain; charset=utf-8")
-    res$body <- "Sorry, this is not available in your country."
-    res
+    value <- on_block(req, res)
+    # An asynchronous hook can call forward() later, so look when it is done.
+    if (promises::is.promising(value)) return(promises::then(value, settle))
+    settle(value)
   }
 
   list(refuses = refuses, refuse = refuse)
