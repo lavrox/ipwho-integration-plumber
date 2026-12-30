@@ -1,0 +1,52 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        r: ['4.3', 'release']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      # Installs the dependencies and caches them.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck
+      # Builds the source package, installs it and runs the tests, against a
+      # stand-in API. No API key, no calls to ipwho.org.
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          args: 'c("--no-manual")'
+          build_args: 'c("--no-manual")'
+          error-on: '"warning"'
+          upload-snapshots: false
+      - name: Install the built package and run the example, as a user would
+        env:
+          IPWHO_API_KEY: ci-placeholder
+          PORT: '8000'
+        run: |
+          R CMD build .
+          R CMD INSTALL ipwhoPlumber_*.tar.gz
+          cd "$RUNNER_TEMP"
+          Rscript "$(Rscript -e 'cat(system.file("example", "app.R", package = "ipwhoPlumber", mustWork = TRUE))')" &
+          app=$!
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/ | tee home.json
+          # Requests from this machine are private, so nothing is sent to the API.
+          grep -q no_public_ip home.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/members/)" = 403
+          curl -fsS http://127.0.0.1:8000/shop | grep -q "Shop open"
+          kill "$app"

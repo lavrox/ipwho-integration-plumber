@@ -1,0 +1,29 @@
+Package: ipwhoPlumber
+Type: Package
+Title: IP Geolocation Filters for 'plumber' Using 'IPWho.org'
+Version: 0.1.0
+Authors@R: person("Lavrox", email = "support@lavrox.com",
+    role = c("aut", "cre", "cph"))
+Description: Filters for 'plumber' APIs that use the IP geolocation API of
+    'IPWho.org' <https://www.ipwho.org>. Each request carries the visitor's
+    country, currency, time zone and VPN and Tor flags, and countries can be
+    blocked or allowed for a whole API, a mounted router or one endpoint.
+License: MIT + file LICENSE
+URL: https://www.ipwho.org, https://github.com/lavrox/ipwho-integration-plumber
+BugReports: https://github.com/lavrox/ipwho-integration-plumber/issues
+Encoding: UTF-8
+Depends:
+    R (>= 4.3)
+Imports:
+    curl,
+    jsonlite,
+    plumber (>= 1.3.0),
+    promises,
+    utils
+Suggests:
+    callr,
+    httpuv,
+    later,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+X-schema.org-keywords: lavrox, ipwho, geoip, ip-geolocation, plumber
